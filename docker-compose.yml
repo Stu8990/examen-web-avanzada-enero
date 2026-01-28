@@ -1,0 +1,71 @@
+services:
+  # Servicio de Discovery - DEBE iniciar primero
+  discovery:
+    build:
+      context: ./APIDiscovery
+      dockerfile: Dockerfile
+    container_name: discovery
+    ports:
+      - "5003:5003"
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5003/api/discovery/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # API de Empresas (puerto 8085 - lista en memoria)
+  apiempresa:
+    build:
+      context: ./APIEmpresa
+      dockerfile: Dockerfile
+    container_name: apiempresa
+    ports:
+      - "8085:8085"
+    environment:
+      - Discovery__Url=http://discovery:5003
+      - Service__Url=http://apiempresa:8085
+    networks:
+      - microservices-network
+    restart: on-failure
+    depends_on:
+      - discovery
+
+  # API de Clientes (puerto 8087 - lista en memoria)
+  apicliente:
+    build:
+      context: ./APICliente
+      dockerfile: Dockerfile
+    container_name: apicliente
+    ports:
+      - "8087:8087"
+    environment:
+      - Discovery__Url=http://discovery:5003
+      - Service__Url=http://apicliente:8087
+    networks:
+      - microservices-network
+    restart: on-failure
+    depends_on:
+      - discovery
+
+  # API Gateway (puerto 5000)
+  apigateway:
+    build:
+      context: ./APIGateway
+      dockerfile: Dockerfile
+    container_name: apigateway
+    ports:
+      - "5000:5000"
+    environment:
+      - Discovery__Url=http://discovery:5003
+    networks:
+      - microservices-network
+    restart: on-failure
+    depends_on:
+      - discovery
+
+networks:
+  microservices-network:
+    driver: bridge
